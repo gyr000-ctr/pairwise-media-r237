@@ -1,0 +1,40 @@
+   Compiling colpack-verify v0.1.0 (/home/gyr/scratch_colpack_verify)
+    Finished `release` profile [optimized] target(s) in 2.41s
+     Running `target/release/verify`
+
+===== A matrix parity vs baseline =====
+[A] OK: 3768 个用例全部与 baseline/精确参照一致, 最大相对偏差 0.000e0
+
+===== B error codes and classification parity =====
+[B] OK: 34 个定向编号用例 + 20000 次 fuzz，错误分类与 baseline 完全一致，无 panic
+
+===== C alloc / latency / scaling =====
+[C1] 零分配 OK: 4096 与 1048576 取值 allocs=0 peak=0B
+[C2] 4KB bytes=4120 best=0.002 ms  ns/value=1.104  (0.906 Gval/s)
+[C2] 1MB bytes=1048600 best=0.573 ms  ns/value=1.092  (0.915 Gval/s)
+[C2] 4MB bytes=4194328 best=1.734 ms  ns/value=1.654  (0.605 Gval/s)
+[C3] w16 n=65536->655360 ns/val 1.100 -> 1.089  涨幅 -1.00%
+[C3] w32 n=100000->1000000 ns/val 1.634 -> 1.639  涨幅 +0.31%
+[C3] w13 n=100000->1000000 ns/val 1.011 -> 0.994  涨幅 -1.71%
+
+===== D concurrency =====
+[D] OK: 8 线程 x8 轮 4 列 + 16 线程同压 4MB，结果与单线程逐位一致
+
+===== E extreme-scale precision vs exact u128 =====
+[E] scale=   1.000e150 total=1.40618648191179993e164 exact=1.40618648191179993e164 rel=0.000e0
+[E] scale=  4.941e-324 total=6.94748432358983818e-310 exact=6.94748432358983818e-310 rel=0.000e0
+[E] scale=  1.000e-300 total=1.40618648191180014e-286 exact=1.40618648191180014e-286 rel=0.000e0
+[E] scale=  -3.500e120 total=-4.92165268669129994e134 exact=-4.92165268669129994e134 rel=0.000e0
+[E] scale=   1.000e290 total=1.40618648191180010e304 exact=1.40618648191180010e304 rel=0.000e0
+[E] scale=  1.000e-320 total=1.40617082709458325e-306 exact=1.40617082709458325e-306 rel=0.000e0
+[E] scale= -4.941e-324 total=-6.94748432358983818e-310 exact=-6.94748432358983818e-310 rel=0.000e0
+[E] scale=   1.000e140 total=1.40618648191180008e154 exact=1.40618648191180008e154 rel=0.000e0
+[E] OK: 全部极端尺度相对偏差 <= 1e-12 且与精确参照位一致
+
+===== F tail bytes and interleaved replay =====
+[F] OK: 8 档尾部计数与 20 轮交错重放结果恒定
+
+===== G official speed column A/B =====
+[G] base_best=58.584 ms scan_best=1.210 ms ratio=48.42x ns/val=1.15
+
+############ ALL VERIFY CHECKS PASSED ############

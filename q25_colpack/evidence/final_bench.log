@@ -1,0 +1,4 @@
+    Finished `release` profile [optimized] target(s) in 0.00s
+     Running `target/release/bench`
+colpack bytes=2228248 values=1048576 base_ms=57.831 scan_ms=1.218 ns_per_value=1.16
+colpack ratio=47.49x peak_extra=0 B allocs=0 total=1.71896822710000000e10 min=0 max=131071

@@ -1,0 +1,21 @@
+    Finished `release` profile [optimized] target(s) in 0.00s
+     Running tests/spec.rs (target/release/deps/spec-6bba9f74d2ed05b8)
+
+running 11 tests
+4KB bytes=4120 values=2048 rate=0.868 Gvalue/s allocs=0 peak=0
+test empty_and_single ... ok
+test all_zero_and_all_max ... ok
+test padding_bits_are_ignored ... ok
+test error_codes_are_fixed_numbers ... ok
+test tail_bytes_ignored_and_replay ... ok
+test widths_cover_all ... ok
+test concurrent_matches_single ... ok
+1MB bytes=1048600 values=524288 rate=0.849 Gvalue/s allocs=0 peak=0
+test zero_heap_allocation ... ok
+test precision_on_pathological_scales ... ok
+4MB bytes=4194328 values=1048576 rate=0.540 Gvalue/s allocs=0 peak=0
+test size_matrix ... ok
+test speedup_over_baseline ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+

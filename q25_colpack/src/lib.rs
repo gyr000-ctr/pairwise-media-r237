@@ -201,6 +201,102 @@ pub fn baseline(data: &[u8]) -> Result<Report, Code> {
 
 /// 返回取值个数、最小值、最大值、跳过字节数与加权合计；错误码见 Code。
 /// 取值个数为 0 时 min/max/total 均为 0。
+///
+/// 解码核心是一个低位在前的位蓄水池：`acc` 的低 `nbits` 位保存尚未消费的流位，
+/// 每读入一个载荷字节就拼到 `nbits` 之上，随后按位宽切出取值。不变量保证
+/// 拼入新字节前 `nbits < width <= 32`，故 `byte << nbits` 与 `acc` 始终落在
+/// u64 内，且迭代器逐字节消费 `body`，所有访问都由切片长度保证、不会越界。
+///
+/// 合计采用精确整数求和后再乘尺度：合法输入下
+/// `count <= 1_048_576 = 2^20`、`v <= 2^32 - 1`，故整数和
+/// `S <= 2^52 - 2^20 < 2^53`，可被 f64 精确表示；`(S as f64) * scale`
+/// 与“u128 精确整数参照再乘尺度”的运算序列完全一致（含次正规尺度），
+/// 同时与现状 Kahan 逐值加权结果在 1e-12 容差内一致。
 pub fn scan(data: &[u8]) -> Result<Report, Code> {
-    todo!()
+    // 1) 头部必须满 24 字节（最先判定，空切片与 23 字节均为 40002）。
+    if data.len() < 24 {
+        return Err(Code::HeaderTooShort);
+    }
+    let count = u32::from_le_bytes([data[0], data[1], data[2], data[3]]) as usize;
+    let width = u32::from_le_bytes([data[4], data[5], data[6], data[7]]) as usize;
+    let flags = u32::from_le_bytes([data[8], data[9], data[10], data[11]]);
+    let reserved = u32::from_le_bytes([data[12], data[13], data[14], data[15]]);
+    let scale = f64::from_le_bytes([
+        data[16], data[17], data[18], data[19], data[20], data[21], data[22], data[23],
+    ]);
+
+    // 2) 六类致命校验，顺序与只读参照 header() 完全一致，各自返回固定编号。
+    if count > MAX_COUNT {
+        return Err(Code::CountTooLarge); // 40001
+    }
+    if flags != 0 {
+        return Err(Code::FlagsNotZero); // 40004
+    }
+    if reserved != 0 {
+        return Err(Code::ReservedNotZero); // 40005
+    }
+    if width < 1 || width > 32 {
+        return Err(Code::BadWidth); // 40003
+    }
+    let need = (count * width + 7) / 8;
+    let payload_len = data.len() - 24; // 头部已校验，不会下溢
+    if payload_len < need {
+        return Err(Code::PayloadTooShort); // 40006
+    }
+
+    // 3) 前 need 字节是声明载荷；其后全部字节属于跳过型尾部，只计数不解析。
+    let body = &data[24..24 + need];
+    let skipped = (payload_len - need) as u64;
+
+    let mask: u64 = (1u64 << width) - 1; // width ∈ 1..=32，移位合法
+    let w = width as u32;
+
+    let mut acc: u64 = 0;
+    let mut nbits: u32 = 0;
+    let mut seen: u64 = 0;
+    let mut minv: u64 = u64::MAX;
+    let mut maxv: u64 = 0;
+    let mut sum: u64 = 0; // 上界 < 2^52，累加不会溢出
+
+    // 逐字节喂入位流；每个字节后尽量按 width 切值，恰好切出 count 个为止。
+    for &byte in body {
+        acc |= (byte as u64) << nbits;
+        nbits += 8;
+        while nbits >= w {
+            let v = acc & mask;
+            acc >>= width;
+            nbits -= w;
+
+            sum += v;
+            if v < minv {
+                minv = v;
+            }
+            if v > maxv {
+                maxv = v;
+            }
+            seen += 1;
+            if seen == count as u64 {
+                break; // 末字节中的尾位（含最后一字节的填充位）自然被丢弃
+            }
+        }
+        if seen == count as u64 {
+            break;
+        }
+    }
+
+    // 契约：取值个数为 0 时 min/max/total 均为 0。
+    let (min_out, max_out) = if count == 0 {
+        (0u64, 0u64)
+    } else {
+        (minv, maxv)
+    };
+    let total = (sum as f64) * scale;
+
+    Ok(Report {
+        values: count as u64,
+        min: min_out,
+        max: max_out,
+        skipped,
+        total,
+    })
 }
